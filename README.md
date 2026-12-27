@@ -1,31 +1,97 @@
 # Hush
 
-Mutes every microphone on your Mac, for every app, from the menu bar.
+**One click mutes every microphone on your Mac, for every app.**
+
+Hush is a small menu bar app written in Swift. It has no dependencies, no account and no network access. If another app turns your mic back up, Hush mutes it again.
+
+![Platform: macOS 13+](https://img.shields.io/badge/macOS-13%2B-black) ![Language: Swift](https://img.shields.io/badge/Swift-5-orange) ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
+
+## Features
+
+- **One click or one shortcut:** click the menu bar icon, or press **Control-Option-M** in any app.
+- **Every mic, not just the selected one:** built-in, USB and Bluetooth mics are muted together, including any you plug in later.
+- **Stays muted:** Hush reverses changes made by other apps, such as call apps that adjust the input volume.
+- **Remembers:** after a crash or restart, Hush goes back to muted when it opens.
+- **Honest about failures:** if a mic can't be muted, you see a warning instead of a false "off".
+- **Built-in test:** listens for three seconds and tells you if any sound got through.
+- **Puts things back:** unmuting restores each mic's earlier volume.
+
+## Requirements
+
+- macOS 13 Ventura or later
+- Apple's command line tools (`xcode-select --install`)
 
 ## Install
 
-    bash build.sh
+```bash
+git clone https://github.com/thejalaj/Hush.git
+cd Hush
+bash build.sh
+```
 
-Needs macOS 13 or later and Apple's command line tools (`xcode-select --install`).
+This builds `Hush.app`, puts it in `~/Applications` and opens it. To update, run `git pull`, then `bash build.sh` again.
 
 ## Use
 
-- **Click the mic icon** or press **Control-Option-M** to mute and unmute.
-- No icon? Open Hush again from Spotlight to switch the mic. Hold Command and drag the icon to move it.
-- **Right-click the icon** to see each mic, test the mute, open Hush at login, or quit.
-- Red crossed-out mic: muted. Yellow triangle: a connected mic can't be muted and is still live.
+| To do this | Do this |
+|---|---|
+| Mute or unmute | Click the icon, or press **Control-Option-M** |
+| See each mic, test, open at login, or quit | Right-click the icon |
+| Move the icon | Hold **Command** and drag it |
+| Mute or unmute without the icon | Open Hush again from Spotlight |
 
-Run **Test Microphone** once while muted. It listens for three seconds and tells you if any sound got through.
+The icon shows the current state:
 
-## How it works
+| Icon | Meaning |
+|---|---|
+| Plain mic | The mic is on |
+| Red crossed-out mic | Every mic is muted |
+| Yellow triangle | A connected mic can't be muted and is still live |
 
-- Turns on each mic's own mute switch and sets its input volume to zero, for all apps at once.
-- Mutes again if another app turns the mic back up, and mutes mics you plug in later.
-- Stays muted after a crash, logout or restart. "Unmute and Quit" gives you the old volumes back.
+**Before you rely on it**, mute, then right-click the icon and choose **Test Microphone…** while you talk. The test checks the mic selected in Sound settings. If you switch mics, test again.
+
+## Privacy
+
+Muting needs no permissions. Only **Test Microphone…** asks for microphone access. It measures loudness for three seconds, and nothing is recorded or sent anywhere.
 
 ## Limits
 
-- This is a software mute. It does not cut power to the mic, and software running on your Mac could undo it. Hush would then mute again, usually at once and within about two seconds at most.
-- It only works while Hush is running.
-- Apps still show the mic as in use. They just receive silence.
+- **This is a software mute.** It does not cut power to the mic, and other software on your Mac could undo it. Hush checks about every two seconds while muted, as well as whenever macOS reports a change.
+- It only protects you while Hush is running.
+- Apps may still show the mic as in use. They receive silence.
 - Virtual audio devices are left alone.
+- Voice assistants and dictation can't hear you while muted, so unmute with the icon or the shortcut.
+
+## Troubleshooting
+
+- **No icon:** the notch may be hiding it. Quit some other menu bar apps, or open Hush again from Spotlight to switch the mic. On macOS 26 or later, check that Hush is allowed in System Settings > Menu Bar.
+- **The shortcut does nothing:** right-click the icon. The menu says if another app has taken it. To change it, edit `Shortcut` in `Sources/App.swift` and run `build.sh` again.
+- **"Hush needs the microphone to test it":** allow Hush in System Settings > Privacy & Security > Microphone.
+
+## How it works
+
+```
+click / shortcut → App.swift → MuteKeeper.swift → InputDevice.swift → Core Audio
+                                      ↑                    │
+                                      └── something changed ┘
+```
+
+For each mic, Hush turns on its mute switch and sets its input volume to zero. It then reads both back, because some mics accept a change and ignore it.
+
+| File | Job |
+|---|---|
+| `App.swift` | Menu bar icon, shortcut, menu and test results |
+| `MuteKeeper.swift` | The rules: what to mute, remember and restore |
+| `InputDevice.swift` | Finds mics, controls them and watches for changes |
+| `MicProbe.swift` | Measures loudness for the test |
+| `Banner.swift` | The short on-screen message |
+
+## Development
+
+Check the mute rules with pretend microphones:
+
+```bash
+bash test.sh
+```
+
+Bug reports are most useful with your macOS version, the name of the mic, and what **Test Microphone…** said.
