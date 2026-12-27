@@ -48,6 +48,8 @@ enum Tests {
         let zero = FakeMic("zero", muted: nil, levels: [0: 0])
         again.isOn = true; _ = again.sync([zero]); again.isOn = false; _ = again.sync([zero])
         check("unmute never leaves the volume at zero", zero.levels == [0: 0.75])
+        check("spots newer versions", isNewer("1.1", than: "1.0") && isNewer("1.10", than: "1.9") && isNewer("2", than: "1.9.9"))
+        check("ignores same or older versions", !isNewer("1.1", than: "1.1") && !isNewer("1.1.0", than: "1.1") && !isNewer("1.0", than: "1.1"))
         store.removePersistentDomain(forName: suite)
         exit(failed == 0 ? 0 : 1)
     }
