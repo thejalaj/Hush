@@ -31,6 +31,7 @@ final class Hush: NSObject, NSApplicationDelegate {
     private var hotKey: EventHotKeyRef?
     private var recheck: Timer?
     private var probe: MicProbe?
+    private var isUpdating = false
     private var mics: [(name: String, state: MicState)] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -80,10 +81,11 @@ final class Hush: NSObject, NSApplicationDelegate {
 
         // Some drivers change without telling anyone, so look again now and then while muted.
         if keeper.isOn, recheck == nil {
-            let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+            let timer = Timer(timeInterval: 2, repeats: true) { _ in
                 MainActor.assumeIsolated { Hush.shared.sync() }
             }
             timer.tolerance = 0.5
+            RunLoop.main.add(timer, forMode: .common) // also while a menu or message is open
             recheck = timer
         } else if !keeper.isOn {
             recheck?.invalidate()
@@ -120,6 +122,10 @@ final class Hush: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { MainActor.assumeIsolated { Hush.shared.toggle() } }
             return noErr
         }, 1, &event, nil, nil)
+        registerHotKey()
+    }
+
+    private func registerHotKey() {
         let id = EventHotKeyID(signature: OSType(0x48555348), id: 1) // "HUSH"
         RegisterEventHotKey(UInt32(Shortcut.key), UInt32(Shortcut.modifiers), id, GetApplicationEventTarget(), 0, &hotKey)
     }
@@ -165,6 +171,9 @@ final class Hush: NSObject, NSApplicationDelegate {
         _ = add("Test Microphone…", #selector(test))
         add("Open at Login", #selector(switchLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
+        _ = add("Hush \(Updater.currentVersion)")
+        _ = add(isUpdating ? "Updating…" : "Check for Updates…", isUpdating ? nil : #selector(checkForUpdates))
+        menu.addItem(.separator())
         _ = add(keeper.isOn ? "Unmute and Quit" : "Quit", #selector(quit))
         return menu
     }
@@ -188,6 +197,69 @@ final class Hush: NSObject, NSApplicationDelegate {
         keeper.isOn = false
         sync()
         NSApp.terminate(nil)
+    }
+
+    // MARK: Updates
+
+    @objc private func checkForUpdates() {
+        guard !isUpdating else { return }
+        isUpdating = true
+        Task { @MainActor in
+            do {
+                let latest = try await Updater.latestVersion()
+                if isNewer(latest, than: Updater.currentVersion) {
+                    show { Hush.shared.offer(latest) }
+                } else {
+                    isUpdating = false
+                    say("Hush is up to date", "You have version \(Updater.currentVersion).")
+                }
+            } catch {
+                isUpdating = false
+                say("Could not check for updates", error.localizedDescription)
+            }
+        }
+    }
+
+    private func offer(_ version: String) {
+        let alert = NSAlert()
+        alert.messageText = "Hush \(version) is available"
+        alert.informativeText = "You have \(Updater.currentVersion). Hush will download the new version from GitHub, build it and reopen. Your mic stays as it is now."
+        alert.addButton(withTitle: "Update")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            isUpdating = false
+            return
+        }
+        banner.show("Updating Hush…", symbol: "arrow.down.circle.fill", color: .systemBlue, seconds: 3)
+        Task { @MainActor in
+            do {
+                try await Updater.install()
+                reopen()
+            } catch {
+                isUpdating = false
+                say("The update did not work", "You still have version \(Updater.currentVersion).\n\n\(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Starts the new version, then leaves without touching the mic. The new one reads the same saved state.
+    private func reopen() {
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = nil
+        let options = NSWorkspace.OpenConfiguration()
+        options.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Updater.app, configuration: options) { _, error in
+            let problem = error?.localizedDescription
+            DispatchQueue.main.async { MainActor.assumeIsolated { Hush.shared.finishReopen(problem) } }
+        }
+    }
+
+    private func finishReopen(_ problem: String?) {
+        guard let problem else { return NSApp.terminate(nil) }
+        isUpdating = false
+        registerHotKey()
+        say("Hush was updated but did not reopen", "Quit Hush and open it again from the Applications folder in your home folder. \(problem)")
     }
 
     // MARK: Test
@@ -232,10 +304,17 @@ final class Hush: NSObject, NSApplicationDelegate {
     }
 
     private func say(_ title: String, _ text: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        show {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = text
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
+    /// Opens a message from the run loop. Opened from the main queue, it would block the shortcut and mic changes until closed.
+    private func show(_ body: @escaping @MainActor () -> Void) {
+        RunLoop.main.perform { MainActor.assumeIsolated { body() } }
     }
 }
