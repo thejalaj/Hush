@@ -2,7 +2,7 @@
 
 **One click mutes every microphone on your Mac, for every app.**
 
-Hush is a small menu bar app written in Swift. It has no dependencies, no account and no network access. If another app turns your mic back up, Hush mutes it again.
+Hush is a small menu bar app written in Swift. It has no dependencies, and no account. If another app turns your mic back up, Hush mutes it again.
 
 ![Platform: macOS 13+](https://img.shields.io/badge/macOS-13%2B-black) ![Language: Swift](https://img.shields.io/badge/Swift-5-orange) ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -14,6 +14,7 @@ Hush is a small menu bar app written in Swift. It has no dependencies, no accoun
 - **Remembers:** after a crash or restart, Hush goes back to muted when it opens.
 - **Honest about failures:** if a mic can't be muted, you see a warning instead of a false "off".
 - **Built-in test:** listens for three seconds and tells you if any sound got through.
+- **Updates itself:** choose **Check for Updates…** to get the latest version from this repository.
 - **Puts things back:** unmuting restores each mic's earlier volume.
 
 ## Requirements
@@ -29,14 +30,20 @@ cd Hush
 bash build.sh
 ```
 
-This builds `Hush.app`, puts it in `~/Applications` and opens it. To update, run `git pull`, then `bash build.sh` again.
+This builds `Hush.app`, puts it in `~/Applications` and opens it.
+
+## Update
+
+Right-click the icon and choose **Check for Updates…**. If there is a newer version, Hush asks first, then downloads the source from this repository, builds it on your Mac and reopens. A muted mic stays muted. If the build fails, you keep the version you have.
+
+Version 1.0 has no update option. From there, run `git pull` and `bash build.sh` once.
 
 ## Use
 
 | To do this | Do this |
 |---|---|
 | Mute or unmute | Click the icon, or press **Control-Option-M** |
-| See each mic, test, open at login, or quit | Right-click the icon |
+| See each mic, test, update, open at login, or quit | Right-click the icon |
 | Move the icon | Hold **Command** and drag it |
 | Mute or unmute without the icon | Open Hush again from Spotlight |
 
@@ -53,6 +60,8 @@ The icon shows the current state:
 ## Privacy
 
 Muting needs no permissions. Only **Test Microphone…** asks for microphone access. It measures loudness for three seconds, and nothing is recorded or sent anywhere.
+
+Hush goes online only when you choose **Check for Updates…**, and only to GitHub. An update runs code from this repository's `main` branch.
 
 ## Limits
 
@@ -84,6 +93,7 @@ For each mic, Hush turns on its mute switch and sets its input volume to zero. I
 | `MuteKeeper.swift` | The rules: what to mute, remember and restore |
 | `InputDevice.swift` | Finds mics, controls them and watches for changes |
 | `MicProbe.swift` | Measures loudness for the test |
+| `Updater.swift`, `Version.swift` | Checks GitHub and installs new versions |
 | `Banner.swift` | The short on-screen message |
 
 ## Development
@@ -93,5 +103,7 @@ Check the mute rules with pretend microphones:
 ```bash
 bash test.sh
 ```
+
+To release an update, raise `CFBundleShortVersionString` in `Info.plist` and push to `main`. Hush only offers versions with a higher number.
 
 Bug reports are most useful with your macOS version, the name of the mic, and what **Test Microphone…** said.

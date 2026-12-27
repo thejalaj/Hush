@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>local.hush.micmute</string>
     <key>CFBundleExecutable</key><string>Hush</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Hush listens for three seconds, only when you choose Test Microphone. Nothing is saved.</string>
